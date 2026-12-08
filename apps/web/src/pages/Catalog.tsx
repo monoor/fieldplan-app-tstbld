@@ -81,7 +81,7 @@ export function Catalog() {
   const [scanGroup, setScanGroup] = useState('all'), [scanQ, setScanQ] = useState(''), [scanSort, setScanSort] = useState<'relevance' | 'name' | 'price'>('relevance');
   const runScan = useMutation({
     mutationFn: () => api<NonNullable<typeof scan>>('/api/import/scan', { method: 'POST', json: { url: scanUrl.trim(), prompt: scanPrompt.trim(), useAi: !!claude?.enabled && scanAi } }),
-    onSuccess: r => { setScan(r); setScanGroup('all'); setScanQ(''); setErr(''); qc.invalidateQueries({ queryKey: ['import-status'] }); }, onError: e => setErr(e.message),
+    onSuccess: r => { setScan(r); setPicked(new Set()); setScanGroup('all'); setScanQ(''); setErr(''); qc.invalidateQueries({ queryKey: ['import-status'] }); }, onError: e => setErr(e.message),
   });
   const [refreshed, setRefreshed] = useState<{ id: string; name: string; changes: string[]; error?: string }[] | null>(null);
   const refreshAll = useMutation({
@@ -95,6 +95,7 @@ export function Catalog() {
   });
 
   // Quick add: read the page (plus what the store listing said), and save straight to the catalog; the review form only opens if something essential is missing.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [quick, setQuick] = useState<Record<string, QuickState>>({}), [bulk, setBulk] = useState<{ done: number; total: number; saved: number; review: number; failed: number } | null>(null);
   const quickAdd = async (pageUrl: string, hint?: Hint, withImage = true): Promise<QuickState> => {
     const u = pageUrl.trim(); setQuick(q => ({ ...q, [u]: { s: 'busy' } })); let st: QuickState;
@@ -118,6 +119,7 @@ export function Catalog() {
     for (const l of todo) {
       const st = await quickAdd(l.url, hintOf(l), false); // photos are skipped in bulk to keep it quick
       tally.done++; if (st.s === 'saved') tally.saved++; else if (st.s === 'review') tally.review++; else tally.failed++; setBulk({ ...tally });
+      if (st.s === 'saved') setPicked(p => { const n = new Set(p); n.delete(l.url); return n; }); // done: untick it
     }
   };
   const rows = useMemo(() => (items.data ?? []).filter(i => (!cat || i.category === cat) && (!q || [i.vendor, i.model, i.name, i.typeKey].join(' ').toLowerCase().includes(q.toLowerCase()))), [items.data, q, cat]);
@@ -157,14 +159,20 @@ export function Catalog() {
               {scan.warnings.map(w => <div key={w} className="muted small">{w}</div>)}
               <div className="row wrap small"><span className="grow"><b>{shown.length}</b> of {base.length} products from {scan.source}{scan.ai ? ', picked by AI' : ''} · {scan.links.filter(l => l.inCatalog).length} already in your catalog</span>
                 {bulk && bulk.done < bulk.total ? <span className="muted">Adding {bulk.done + 1} of {bulk.total}…</span> : bulk ? <span className="muted">Added {bulk.saved}{bulk.review ? ' · ' + bulk.review + ' need review' : ''}{bulk.failed ? ' · ' + bulk.failed + ' failed' : ''}</span> : null}
-                <button type="button" className="btn sm primary" disabled={!!bulk && bulk.done < bulk.total} title="Quick add every product shown below that is not already in the catalog" onClick={() => void quickAll(shown)}>Quick add all shown ({shown.filter(l => !l.inCatalog && quick[l.url]?.s !== 'saved').length})</button></div>
+                {(() => { const pickable = shown.filter(l => !l.inCatalog && quick[l.url]?.s !== 'saved'), on = pickable.filter(l => picked.has(l.url)), running = !!bulk && bulk.done < bulk.total;
+                  return <>
+                    <label className="inline" title="Tick or untick every product shown that can still be added"><input type="checkbox" checked={!!pickable.length && on.length === pickable.length} ref={el => { if (el) el.indeterminate = on.length > 0 && on.length < pickable.length; }}
+                      disabled={!pickable.length || running} onChange={e => setPicked(p => { const n = new Set(p); for (const l of pickable) { if (e.target.checked) n.add(l.url); else n.delete(l.url); } return n; })} /> Select all shown</label>
+                    <button type="button" className="btn sm primary" disabled={!on.length || running} title="Read each ticked product's page and save it to the catalog right away" onClick={() => void quickAll(on)}>Quick add selected ({on.length})</button></>; })()}</div>
               <div className="scan-filters">
                 <div className="chips"><button type="button" className={'chip' + (scanGroup === 'all' ? ' on' : '')} onClick={() => setScanGroup('all')}>All <small>{base.length}</small></button>
                   {scan.groups.filter(g => counts.get(g.id)).map(g => <button type="button" key={g.id} className={'chip' + (scanGroup === g.id ? ' on' : '')} onClick={() => setScanGroup(g.id)}>{g.label} <small>{counts.get(g.id)}</small></button>)}</div>
                 <div className="row wrap"><input className="grow" type="search" placeholder="Search these results by name, model or description…" value={scanQ} onChange={e => setScanQ(e.target.value)} />
                   <select value={scanSort} onChange={e => setScanSort(e.target.value as typeof scanSort)} title="Sort"><option value="relevance">Page order</option><option value="name">Name A–Z</option><option value="price">Price, low to high</option></select></div>
               </div>
-              <div className="scan-list">{shown.map(l => <div key={l.url} className="scan-row">
+              <div className="scan-list">{shown.map(l => <div key={l.url} className={'scan-row' + (picked.has(l.url) ? ' picked' : '')}>
+                <input type="checkbox" className="scan-pick" aria-label={'Select ' + l.title} checked={picked.has(l.url)} disabled={l.inCatalog || quick[l.url]?.s === 'saved' || quick[l.url]?.s === 'busy'}
+                  onChange={e => setPicked(p => { const n = new Set(p); if (e.target.checked) n.add(l.url); else n.delete(l.url); return n; })} />
                 <div className="scan-main">
                   <div className="scan-name"><b title={l.url}>{l.title}</b>{l.model && <code className="scan-model">{l.model}</code>}{l.inCatalog && <span className="muted small">in catalog</span>}</div>
                   {l.description && <div className="scan-desc">{l.description}</div>}
