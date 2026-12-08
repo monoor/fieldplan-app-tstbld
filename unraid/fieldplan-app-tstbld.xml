@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>fieldplan-app-tstbld</Name>
+  <Repository>ghcr.io/monoor/fieldplan-app-tstbld:latest</Repository>
+  <Registry>https://github.com/users/monoor/packages/container/package/fieldplan-app-tstbld</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project>https://github.com/monoor/fieldplan-app-tstbld</Project>
+  <Overview>TEST BUILD: staging copy of Fieldplan for trying changes before they reach the main app. Uses its own data folder and port. Fieldplan v2 — site CAD for low-voltage, electrical, security and smart-home installs, with user accounts, client share links, an audit log and a device catalog that imports products from vendor pages. Everything is stored in /data (SQLite database, uploaded files, auth secret) — back that folder up. Runs next to Fieldplan v1 on a different port. Open the Web UI once after the first start to create the admin account. Everything else (API keys, public URL, proxy, AI limits, import sites) is set in the app under Settings and stored in /data, so updating the container never resets it.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/monoor/fieldplan-app-tstbld/main/unraid/fieldplan-app-tstbld.xml</TemplateURL>
+  <Icon/>
+  <ExtraParams>--security-opt no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Web UI port" Target="8080" Default="6303" Mode="tcp" Description="Host port for the web interface (v1 uses 6301)" Type="Port" Display="always" Required="true" Mask="false">6303</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/fieldplan-app-tstbld" Mode="rw" Description="Database, uploaded files and the sign-in secret. Back this up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/fieldplan-app-tstbld</Config>
+  <Config Name="Claude API key (optional)" Target="ANTHROPIC_API_KEY" Default="" Mode="" Description="Anthropic key for AI catalog import. Leave blank to set it in the app under Settings instead." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Gemini API key (optional)" Target="GEMINI_API_KEY" Default="" Mode="" Description="Google Gemini key for AI catalog import. Leave blank to set it in the app under Settings instead." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Public URL (HTTPS)" Target="PUBLIC_URL" Default="" Mode="" Description="Address people use to reach the app, e.g. https://fieldplan.example.com. Needed for HTTPS / reverse proxy / tunnel (secure cookies, offline install). Blank = LAN http. Can also be set in the app under Settings, which wins over this." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Trust proxy hops" Target="TRUST_PROXY" Default="" Mode="" Description="Number of reverse-proxy hops to trust, e.g. 1 behind Nginx Proxy Manager or a Cloudflare tunnel. Blank = none. Can also be set in Settings." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Extra trusted origins" Target="TRUSTED_ORIGINS" Default="" Mode="" Description="Comma-separated extra https://host origins allowed to sign in (rare)." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Max upload (MB)" Target="MAX_UPLOAD_MB" Default="50" Mode="" Description="Largest file you can upload (floor plans, datasheets, photos). Default 50." Type="Variable" Display="always" Required="false" Mask="false">50</Config>
+  <Config Name="Log level" Target="LOG_LEVEL" Default="info" Mode="" Description="fatal, error, warn, info, debug, trace or silent." Type="Variable" Display="advanced" Required="false" Mask="false">info</Config>
+  <Config Name="Import allowed sites" Target="IMPORT_ALLOWED_DOMAINS" Default="" Mode="" Description="Comma-separated domains the catalog import may read (e.g. ui.com,reolink.com). Blank = any public site. Can also be set in Settings." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Claude model" Target="CLAUDE_MODEL" Default="claude-sonnet-5-5" Mode="" Description="Model for AI import when using Claude." Type="Variable" Display="advanced" Required="false" Mask="false">claude-sonnet-5-5</Config>
+  <Config Name="Gemini model" Target="GEMINI_MODEL" Default="gemini-3.5-flash-lite" Mode="" Description="Model for AI import when using Gemini." Type="Variable" Display="advanced" Required="false" Mask="false">gemini-3.5-flash-lite</Config>
+  <Config Name="AI daily call limit" Target="CLAUDE_DAILY_LIMIT" Default="200" Mode="" Description="Max AI import calls per day (Claude and Gemini share it)." Type="Variable" Display="advanced" Required="false" Mask="false">200</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Owner of files written to /data" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group of files written to /data" Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+</Container>
